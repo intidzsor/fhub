@@ -15,7 +15,6 @@
   --paper: #fbfdf8;
   --line: #d7e5df;
   --shadow: 0 22px 60px rgba(34, 79, 74, 0.12);
-  font-synthesis: none;
 }
 
 * { box-sizing: border-box; }
