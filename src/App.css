@@ -217,12 +217,55 @@
 
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
+  grid-template-columns: 175px minmax(0, 1fr) 250px;
   align-items: start;
-  gap: 20px;
-  max-width: 860px;
+  gap: 14px;
+  max-width: 1100px;
   margin: 0 auto;
 }
+
+.puzzle-selector {
+  padding: 13px 10px;
+  background: var(--paper);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.puzzle-selector-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 0 3px;
+}
+
+.puzzle-selector-heading h2 { margin: 0; color: var(--ink); font-size: 12px; }
+.puzzle-selector-heading > span { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.puzzle-list { display: grid; gap: 5px; margin-top: 10px; }
+
+.puzzle-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 39px;
+  padding: 5px 7px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .14s, border-color .14s;
+}
+
+.puzzle-option:hover { background: var(--tab-bg); }
+.puzzle-option.active { background: var(--tab-bg); border-color: var(--teal); }
+.puzzle-option-index { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 25px; color: var(--teal); background: var(--tab-bg); border-radius: 5px; font-family: Consolas, monospace; font-size: 10px; font-weight: 700; }
+.puzzle-option-info { display: grid; gap: 2px; min-width: 0; }
+.puzzle-option-info strong { font-size: 10px; font-weight: 700; }
+.puzzle-option-info small { color: var(--muted); font-size: 9px; }
 
 .game-panel, .stats-card, .number-card {
   background: var(--paper);
@@ -369,6 +412,9 @@
 .number-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 
 .number-button {
+  display: grid;
+  place-content: center;
+  gap: 2px;
   aspect-ratio: 1.5;
   color: var(--input-number);
   background: var(--number-bg);
@@ -380,6 +426,12 @@
   transition: background .14s, transform .14s, border-color .14s;
 }
 
+.number-value { font-family: Georgia, serif; font-size: 19px; line-height: 1; }
+.number-remaining { color: var(--muted); font-size: 9px; line-height: 1; }
+.number-button.active .number-remaining { color: rgba(255, 255, 255, .8); }
+.number-button.complete { background: var(--tab-bg); cursor: default; }
+.number-button.complete:hover { transform: none; }
+.number-complete { color: var(--success); font-size: 18px; font-weight: 800; line-height: 1; }
 .number-button:hover { transform: translateY(-1px); background: var(--number-hover); border-color: var(--number-hover-border); }
 .number-button.active { color: white; background: var(--teal); border-color: var(--teal); }
 
@@ -404,6 +456,13 @@
 .check-button:hover:not(:disabled) { background: #10685f; transform: translateY(-1px); }
 .check-button:disabled { opacity: .6; cursor: default; }
 .check-button span { padding-right: 5px; }
+.error-choice-panel { display: grid; gap: 6px; padding: 10px; background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 7px; }
+.error-choice-panel p { margin: 0 0 2px; color: var(--error-text); font-size: 10px; font-weight: 700; line-height: 1.45; }
+.error-clear-button, .error-keep-button { min-height: 34px; padding: 6px 8px; border-radius: 5px; font-size: 10px; font-weight: 700; cursor: pointer; }
+.error-clear-button { color: white; background: var(--teal); border: 1px solid var(--teal); }
+.error-clear-button:hover { filter: brightness(.92); }
+.error-keep-button { color: var(--ink); background: var(--paper); border: 1px solid var(--panel-border); }
+.error-keep-button:hover { background: var(--number-bg); }
 .new-game-button { color: var(--ink); background: var(--paper); border: 1px solid var(--panel-border); }
 .new-game-button:hover { background: var(--tab-bg); }
 .new-game-button span { padding-left: 5px; font-size: 15px; }
@@ -433,6 +492,11 @@ button:focus-visible { outline: 3px solid color-mix(in srgb, var(--teal) 35%, tr
 @media (max-width: 760px) {
   .app-shell { padding: 0 22px; }
   .game-layout { grid-template-columns: minmax(0, 1fr) 230px; gap: 14px; }
+  .puzzle-selector { grid-column: 1 / -1; padding: 10px; }
+  .puzzle-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .puzzle-option { justify-content: center; min-height: 38px; padding: 5px; }
+  .puzzle-option-index { display: none; }
+  .puzzle-option-info { text-align: center; }
   .game-panel { padding: 14px; }
   .stats-card { padding-inline: 12px; }
   .stat-divider { margin-inline: 10px; }
@@ -450,6 +514,11 @@ button:focus-visible { outline: 3px solid color-mix(in srgb, var(--teal) 35%, tr
   .intro-copy { max-width: 340px; margin-inline: auto; font-size: 12px; }
   .desktop-break { display: none; }
   .game-layout { width: min(100%, 430px); grid-template-columns: 1fr; gap: 12px; }
+  .puzzle-selector { grid-column: auto; }
+  .puzzle-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .puzzle-option { justify-content: flex-start; min-height: 39px; padding: 5px 7px; }
+  .puzzle-option-index { display: grid; }
+  .puzzle-option-info { text-align: left; }
   .game-panel { padding: 13px; }
   .board-frame { padding: 4px; }
   .game-sidebar { grid-template-columns: 1fr 1fr; align-items: start; gap: 10px; }

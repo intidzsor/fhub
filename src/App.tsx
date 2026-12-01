@@ -1,79 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
+import { sudokuPresets, type Difficulty, type SudokuPreset } from './data/sudokuPresets'
 import './App.css'
 
-type Difficulty = 'easy' | 'medium' | 'hard'
-type Puzzle = { label: string; description: string; rows: string[] }
-
-const solution = [
-  '123456789',
-  '456789123',
-  '789123456',
-  '234567891',
-  '567891234',
-  '891234567',
-  '345678912',
-  '678912345',
-  '912345678',
-]
-
-const puzzles: Record<Difficulty, Puzzle> = {
-  easy: {
-    label: 'Könnyű',
-    description: '42 szám megadva',
-    rows: [
-      '100450000',
-      '000009003',
-      '080020456',
-      '204007000',
-      '560001234',
-      '801030007',
-      '045078902',
-      '670902345',
-      '902345600',
-    ],
-  },
-  medium: {
-    label: 'Közepes',
-    description: '36 szám megadva',
-    rows: [
-      '100450000',
-      '000009003',
-      '000020456',
-      '204000000',
-      '560001234',
-      '801030000',
-      '005070902',
-      '670902345',
-      '902305600',
-    ],
-  },
-  hard: {
-    label: 'Nehéz',
-    description: '30 szám megadva',
-    rows: [
-      '100450000',
-      '000009003',
-      '000020456',
-      '204000000',
-      '560001230',
-      '801030000',
-      '000070000',
-      '670002345',
-      '002305600',
-    ],
-  },
+const difficultyLabels: Record<Difficulty, string> = {
+  easy: 'Könnyű',
+  medium: 'Közepes',
+  hard: 'Nehéz',
 }
 
+const difficulties: Difficulty[] = ['easy', 'medium', 'hard']
 const digits = Array.from({ length: 9 }, (_, index) => index + 1)
 
-function getPuzzleValues(difficulty: Difficulty): (number | null)[] {
-  return puzzles[difficulty].rows.join('').split('').map((value) => (
+function getPuzzleValues(preset: SudokuPreset): (number | null)[] {
+  return preset.rows.join('').split('').map((value) => (
     value === '0' ? null : Number(value)
   ))
 }
 
-function isGivenCell(difficulty: Difficulty, index: number): boolean {
-  return puzzles[difficulty].rows[Math.floor(index / 9)][index % 9] !== '0'
+function isGivenCell(preset: SudokuPreset, index: number): boolean {
+  return preset.rows[Math.floor(index / 9)][index % 9] !== '0'
+}
+
+function getPuzzleSolution(preset: SudokuPreset, index: number): number {
+  return Number(preset.solution[Math.floor(index / 9)][index % 9])
 }
 
 function formatTime(seconds: number): string {
@@ -83,16 +32,19 @@ function formatTime(seconds: number): string {
 }
 
 function App() {
-  const [difficulty, setDifficulty] = useState<Difficulty>('easy')
-  const [values, setValues] = useState<(number | null)[]>(() => getPuzzleValues('easy'))
+  const [presetIndex, setPresetIndex] = useState(0)
+  const currentPreset = sudokuPresets[presetIndex]
+  const difficulty = currentPreset.difficulty
+  const [values, setValues] = useState<(number | null)[]>(() => getPuzzleValues(sudokuPresets[0]))
   const [selected, setSelected] = useState<number | null>(null)
   const [seconds, setSeconds] = useState(0)
   const [started, setStarted] = useState(false)
   const [checked, setChecked] = useState(false)
+  const [showErrorChoices, setShowErrorChoices] = useState(false)
   const [completed, setCompleted] = useState(false)
   const filledCount = values.filter((value) => value !== null).length
   const incorrectCount = values.filter((value, index) => (
-    value !== null && value !== Number(solution[Math.floor(index / 9)][index % 9])
+    value !== null && value !== getPuzzleSolution(currentPreset, index)
   )).length
 
   useEffect(() => {
@@ -101,27 +53,54 @@ function App() {
     return () => window.clearInterval(timer)
   }, [started, completed])
 
-  function startNewGame(nextDifficulty = difficulty) {
-    setDifficulty(nextDifficulty)
-    setValues(getPuzzleValues(nextDifficulty))
+  function startNewGame(nextPresetIndex = presetIndex) {
+    const nextPreset = sudokuPresets[nextPresetIndex]
+    setPresetIndex(nextPresetIndex)
+    setValues(getPuzzleValues(nextPreset))
     setSelected(null)
     setSeconds(0)
     setStarted(false)
     setChecked(false)
+    setShowErrorChoices(false)
     setCompleted(false)
   }
 
   const enterDigit = useCallback((digit: number | null) => {
-    if (selected === null || isGivenCell(difficulty, selected) || completed) return
+    if (selected === null || isGivenCell(currentPreset, selected) || completed) return
     setStarted(true)
     setChecked(false)
+    setShowErrorChoices(false)
     const next = [...values]
     next[selected] = digit
     setValues(next)
-    if (next.every((value, index) => value === Number(solution[Math.floor(index / 9)][index % 9]))) {
+    if (next.every((value, index) => value === getPuzzleSolution(currentPreset, index))) {
       setCompleted(true)
     }
-  }, [completed, difficulty, selected, values])
+  }, [completed, currentPreset, selected, values])
+
+  function checkSolution() {
+    setSelected(null)
+    if (incorrectCount > 0) {
+      setChecked(false)
+      setShowErrorChoices(true)
+      return
+    }
+
+    setShowErrorChoices(false)
+    setChecked(true)
+  }
+
+  function clearIncorrectEntries() {
+    setValues((current) => current.map((value, index) => (
+      value !== null
+      && !isGivenCell(currentPreset, index)
+      && value !== getPuzzleSolution(currentPreset, index)
+        ? null
+        : value
+    )))
+    setChecked(false)
+    setShowErrorChoices(false)
+  }
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -186,28 +165,59 @@ function App() {
         </div>
 
         <div className="game-layout">
+          <aside className="puzzle-selector" aria-label="Sudoku pályák">
+            <div className="puzzle-selector-heading">
+              <h2>Pályaválasztó</h2>
+              <span>{sudokuPresets.length} pálya</span>
+            </div>
+            <div className="puzzle-list">
+              {sudokuPresets.map((preset, index) => (
+                <button
+                  className={`puzzle-option${presetIndex === index ? ' active' : ''}`}
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={presetIndex === index}
+                  onClick={() => startNewGame(index)}
+                >
+                  <span className="puzzle-option-index">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="puzzle-option-info">
+                    <strong>{index + 1}. pálya</strong>
+                    <small>{difficultyLabels[preset.difficulty]}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </aside>
+
           <section className="game-panel" aria-label="Sudoku tábla">
             <div className="panel-topline">
               <span className="puzzle-label"><span className="live-dot" /> ÚJ FELADVÁNY</span>
-              <span className="puzzle-number"># 009</span>
+              <span className="puzzle-number"># {String(presetIndex + 1).padStart(2, '0')}</span>
             </div>
 
             <div className="difficulty-tabs" aria-label="Nehézségi fokozat">
-              {(Object.keys(puzzles) as Difficulty[]).map((level) => (
+              {difficulties.map((level) => (
                 <button
                   className={`difficulty-tab${difficulty === level ? ' active' : ''}`}
                   key={level}
                   type="button"
                   aria-pressed={difficulty === level}
-                  onClick={() => startNewGame(level)}
+                  onClick={() => {
+                    const firstMatchingPreset = sudokuPresets.findIndex((preset) => preset.difficulty === level)
+                    startNewGame(firstMatchingPreset)
+                  }}
                 >
-                  {puzzles[level].label}
+                  {difficultyLabels[level]}
                 </button>
               ))}
             </div>
 
             <div className="board-frame">
-              <div className="sudoku-board" role="grid" aria-label={`${puzzles[difficulty].label} Sudoku`}>
+              <div
+                className="sudoku-board"
+                role="grid"
+                aria-label={`${difficultyLabels[difficulty]} Sudoku, ${presetIndex + 1}. pálya`}
+              >
                 {values.map((value, index) => {
                   const row = Math.floor(index / 9)
                   const column = index % 9
@@ -220,10 +230,10 @@ function App() {
                       && Math.floor(column / 3) === Math.floor((selected % 9) / 3))
                   )
                   const isWrong = checked && value !== null
-                    && value !== Number(solution[row][column])
+                    && value !== getPuzzleSolution(currentPreset, index)
                   const classNames = [
                     'sudoku-cell',
-                    isGivenCell(difficulty, index) ? 'given' : 'editable',
+                    isGivenCell(currentPreset, index) ? 'given' : 'editable',
                     isSelected ? 'selected' : '',
                     related && !isSelected ? 'related' : '',
                     sameValue && !isSelected ? 'same-value' : '',
@@ -238,7 +248,7 @@ function App() {
                       key={index}
                       type="button"
                       role="gridcell"
-                      aria-label={`${row + 1}. sor, ${column + 1}. oszlop: ${value ?? 'üres'}${isGivenCell(difficulty, index) ? ', megadott szám' : ''}`}
+                      aria-label={`${row + 1}. sor, ${column + 1}. oszlop: ${value ?? 'üres'}${isGivenCell(currentPreset, index) ? ', megadott szám' : ''}`}
                       aria-selected={isSelected}
                       onClick={() => setSelected(index)}
                     >
@@ -274,17 +284,26 @@ function App() {
                 <span>1 — 9</span>
               </div>
               <div className="number-pad" aria-label="Számválasztó">
-                {digits.map((digit) => (
-                  <button
-                    className={`number-button${selectedValue === digit ? ' active' : ''}`}
-                    key={digit}
-                    type="button"
-                    onClick={() => enterDigit(digit)}
-                    aria-label={`${digit} beírása`}
-                  >
-                    {digit}
-                  </button>
-                ))}
+                {digits.map((digit) => {
+                  const remaining = 9 - values.filter((value) => value === digit).length
+                  return (
+                    <button
+                      className={`number-button${selectedValue === digit ? ' active' : ''}${remaining === 0 ? ' complete' : ''}`}
+                      key={digit}
+                      type="button"
+                      onClick={() => enterDigit(digit)}
+                      disabled={remaining === 0}
+                      aria-label={remaining === 0 ? `${digit}, mind a kilenc elhelyezve` : `${digit}, még ${remaining} hátra`}
+                    >
+                      {remaining === 0
+                        ? <span className="number-complete" aria-hidden="true">✓</span>
+                        : <>
+                            <span className="number-value">{digit}</span>
+                            <span className="number-remaining">{remaining} hátra</span>
+                          </>}
+                    </button>
+                  )
+                })}
               </div>
               <button className="erase-button" type="button" onClick={() => enterDigit(null)}>
                 <span aria-hidden="true">⌫</span> Mező törlése
@@ -295,21 +314,36 @@ function App() {
               <button
                 className="check-button"
                 type="button"
-                onClick={() => {
-                  setChecked(true)
-                  setSelected(null)
-                }}
+                onClick={checkSolution}
                 disabled={completed}
               >
                 <span aria-hidden="true">✓</span> Megoldás ellenőrzése
               </button>
+              {showErrorChoices && (
+                <div className="error-choice-panel" role="group" aria-label="Hibás beírások kezelése">
+                  <p>{incorrectCount} hibás beírás található. Mit tegyünk?</p>
+                  <button className="error-clear-button" type="button" onClick={clearIncorrectEntries}>
+                    Hibás mezők automatikus törlése
+                  </button>
+                  <button
+                    className="error-keep-button"
+                    type="button"
+                    onClick={() => {
+                      setChecked(true)
+                      setShowErrorChoices(false)
+                    }}
+                  >
+                    Hibák megjelölése, mezők megtartása
+                  </button>
+                </div>
+              )}
               <button className="new-game-button" type="button" onClick={() => startNewGame()}>
                 Új játék <span aria-hidden="true">↻</span>
               </button>
             </div>
 
             <p className="keyboard-hint">TIPP <span>Használd az 1–9 billentyűket a gyors kitöltéshez.</span></p>
-            <p className="level-note">{puzzles[difficulty].description}</p>
+            <p className="level-note">{currentPreset.clues} szám megadva · egyedi megoldás</p>
           </aside>
         </div>
       </section>
