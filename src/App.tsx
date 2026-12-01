@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { sudokuPresets, type Difficulty, type SudokuPreset } from './data/sudokuPresets'
+import Nonogram from './components/Nonogram'
 import './App.css'
+
+type AppRoute = '/home' | '/sudoku' | '/nonogram'
 
 const difficultyLabels: Record<Difficulty, string> = {
   easy: 'Könnyű',
@@ -31,7 +34,55 @@ function formatTime(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
 }
 
+function getRouteFromPath(): AppRoute {
+  const path = window.location.pathname.replace(/\/+$/, '')
+  if (!path || path === '/') {
+    window.history.replaceState(null, '', '/home')
+    return '/home'
+  }
+  if (path === '/home' || path === '/sudoku' || path === '/nonogram') return path
+
+  window.history.replaceState(null, '', '/home')
+  return '/home'
+}
+
+function HomePage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
+  return (
+    <section className="home-section" aria-labelledby="home-title">
+      <p className="eyebrow"><span aria-hidden="true">✳</span> Üdvözöllek</p>
+      <h1 id="home-title">therianfeetlover's website<span className="title-dot">.</span></h1>
+      <p className="home-intro">Válassz egy játékot, és tarts egy kis szünetet.</p>
+      <div className="home-games">
+        <a className="home-game-card" href="/sudoku" onClick={(event) => { event.preventDefault(); onNavigate('/sudoku') }}>
+          <span className="home-game-icon">9×9</span>
+          <span className="home-game-copy">
+            <strong>Sudoku</strong>
+            <small>Három nehézség, tíz pálya</small>
+          </span>
+          <span className="home-game-arrow" aria-hidden="true">→</span>
+        </a>
+        <a className="home-game-card" href="/nonogram" onClick={(event) => { event.preventDefault(); onNavigate('/nonogram') }}>
+          <span className="home-game-icon">▦</span>
+          <span className="home-game-copy">
+            <strong>Nonogram</strong>
+            <small>Véletlen pályák, négy méret</small>
+          </span>
+          <span className="home-game-arrow" aria-hidden="true">→</span>
+        </a>
+        <div className="home-game-card unavailable" aria-disabled="true">
+          <span className="home-game-icon">✳</span>
+          <span className="home-game-copy">
+            <strong>Minesweeper</strong>
+            <small>Hamarosan</small>
+          </span>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function App() {
+  const [route, setRoute] = useState<AppRoute>(getRouteFromPath)
   const [presetIndex, setPresetIndex] = useState(0)
   const currentPreset = sudokuPresets[presetIndex]
   const difficulty = currentPreset.difficulty
@@ -48,10 +99,27 @@ function App() {
   )).length
 
   useEffect(() => {
-    if (!started || completed) return
+    function handlePopState() {
+      setRoute(getRouteFromPath())
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (route !== '/sudoku' || !started || completed) return
     const timer = window.setInterval(() => setSeconds((elapsed) => elapsed + 1), 1000)
     return () => window.clearInterval(timer)
-  }, [started, completed])
+  }, [route, started, completed])
+
+  function navigateTo(nextRoute: AppRoute) {
+    if (window.location.pathname !== nextRoute) {
+      window.history.pushState(null, '', nextRoute)
+    }
+    setRoute(nextRoute)
+    window.scrollTo({ top: 0 })
+  }
 
   function startNewGame(nextPresetIndex = presetIndex) {
     const nextPreset = sudokuPresets[nextPresetIndex]
@@ -104,6 +172,7 @@ function App() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (route !== '/sudoku') return
       if (event.target instanceof HTMLElement && ['SELECT', 'INPUT'].includes(event.target.tagName)) {
         return
       }
@@ -126,7 +195,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [enterDigit, selected])
+  }, [enterDigit, route, selected])
 
   const selectedValue = selected === null ? null : values[selected]
   const moodText = difficulty === 'easy'
@@ -143,20 +212,55 @@ function App() {
         : 'Válassz egy üres mezőt, és kezdődhet a játék!'
 
   return (
-    <main className={`app-shell theme-${difficulty}`}>
+    <main className={`app-shell ${route === '/sudoku' ? `theme-${difficulty}` : 'theme-easy'}`}>
       <header className="site-header">
-        <a className="brand" href="/" aria-label="therianfeetlover's website">
+        <a
+          className="brand"
+          href="/home"
+          aria-label="therianfeetlover's website"
+          onClick={(event) => {
+            event.preventDefault()
+            navigateTo('/home')
+          }}
+        >
           <span className="brand-mark" aria-hidden="true">S</span>
           <span>therianfeetlover's website</span>
         </a>
         <nav className="site-nav" aria-label="Fő navigáció">
-          <a className="nav-tab active" href="/" aria-current="page">Sudoku</a>
-          <span className="nav-tab upcoming" aria-disabled="true" title="Hamarosan">Nonogram</span>
+          <a
+            className={`nav-tab${route === '/sudoku' ? ' active' : ''}`}
+            href="/sudoku"
+            aria-current={route === '/sudoku' ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault()
+              navigateTo('/sudoku')
+            }}
+          >
+            Sudoku
+          </a>
+          <a
+            className={`nav-tab${route === '/nonogram' ? ' active' : ''}`}
+            href="/nonogram"
+            aria-current={route === '/nonogram' ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault()
+              navigateTo('/nonogram')
+            }}
+          >
+            Nonogram
+          </a>
           <span className="nav-tab upcoming" aria-disabled="true" title="Hamarosan">Minesweeper</span>
         </nav>
-        <span className="header-note">{moodText}</span>
+        <span className="header-note">
+          {route === '/home' ? 'Válassz egy játékot' : route === '/sudoku' ? moodText : 'Fejtsd meg a képet'}
+        </span>
       </header>
 
+      {route === '/home' ? (
+        <HomePage onNavigate={navigateTo} />
+      ) : route === '/nonogram' ? (
+        <Nonogram />
+      ) : (
       <section className="game-section" aria-labelledby="game-title">
         <div className="game-intro">
           <p className="eyebrow"><span aria-hidden="true">✳</span> A napi fejtörő</p>
@@ -347,9 +451,10 @@ function App() {
           </aside>
         </div>
       </section>
+      )}
 
       <footer className="site-footer">
-        <span>© SUDOKU</span>
+        <span>© THERIANFEETLOVER'S WEBSITE</span>
         <span>Gondolkodj. Lazíts. Játssz.</span>
       </footer>
     </main>

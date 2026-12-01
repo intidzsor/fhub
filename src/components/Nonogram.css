@@ -1,0 +1,155 @@
+.nonogram-section { flex: 1; padding: 39px 0 32px; }
+
+.nonogram-intro { margin-bottom: 26px; text-align: center; }
+.nonogram-intro h1 { margin: 0; color: var(--ink); font-family: Georgia, 'Times New Roman', serif; font-size: clamp(38px, 6vw, 52px); font-weight: 500; letter-spacing: -1.5px; }
+.nonogram-intro .intro-copy { margin-top: 9px; }
+
+.nonogram-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  align-items: start;
+  gap: 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.nonogram-panel, .nonogram-help-card {
+  background: var(--paper);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.nonogram-panel { min-width: 0; padding: 18px; }
+.nonogram-controls { display: grid; gap: 13px; margin-bottom: 14px; }
+.nonogram-control-group { display: grid; gap: 6px; }
+.nonogram-control-label { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .8px; }
+.nonogram-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.nonogram-tab {
+  min-height: 31px;
+  padding: 5px 11px;
+  color: var(--muted);
+  background: var(--tab-bg);
+  border: 1px solid var(--tab-border);
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nonogram-tab.active { color: var(--teal); background: var(--tab-active-bg); border-color: var(--teal); }
+.nonogram-tab:hover { color: var(--ink); }
+
+.nonogram-status { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 10px; color: var(--muted); font-size: 11px; }
+.nonogram-status strong { color: var(--ink); font-family: Consolas, monospace; font-size: 13px; }
+.nonogram-board-scroll { max-width: 100%; overflow: auto; padding: 2px 0 6px; }
+
+.nonogram-board {
+  display: grid;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #aebfb7;
+  user-select: none;
+}
+
+.nonogram-corner { background: var(--tab-bg); border-right: 1px solid #d5e2dc; border-bottom: 1px solid #d5e2dc; }
+
+.nonogram-column-clue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: 5px;
+  color: var(--ink);
+  font-family: Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  border-right: 1px solid #d5e2dc;
+  border-bottom: 1px solid #d5e2dc;
+}
+
+.nonogram-row-clue {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-right: 7px;
+  color: var(--ink);
+  font-family: Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--tab-bg);
+  border-right: 1px solid #d5e2dc;
+  border-bottom: 1px solid #d5e2dc;
+}
+
+.nonogram-column-clue.group-right, .nonogram-cell.group-right { border-right: 2px solid #839b91; }
+.nonogram-row-clue.group-bottom, .nonogram-cell.group-bottom { border-bottom: 2px solid #839b91; }
+
+.nonogram-cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  color: #d66b55;
+  background: #fff;
+  border: 0;
+  border-right: 1px solid #d5e2dc;
+  border-bottom: 1px solid #d5e2dc;
+  font-size: clamp(10px, 1.7vw, 16px);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nonogram-cell.filled { background: var(--teal); }
+.nonogram-cell.marked-empty { color: #cf6250; background: #fff; }
+.nonogram-cell:hover:not(.filled) { background: #f0f0f0; }
+.nonogram-cell:focus-visible { z-index: 1; outline: 2px solid var(--coral); outline-offset: -2px; }
+
+.nonogram-message { display: flex; align-items: center; gap: 7px; min-height: 22px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+.nonogram-message > span { color: var(--teal); font-weight: 800; }
+.nonogram-message.won { color: var(--success); font-weight: 700; }
+.nonogram-message.won > span { color: var(--success); }
+
+.nonogram-sidebar { display: grid; gap: 10px; }
+.nonogram-help-card { padding: 15px; }
+.nonogram-help-card h2 { margin: 0 0 10px; color: var(--ink); font-size: 13px; }
+.nonogram-help-card p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.nonogram-help-card strong { color: var(--ink); }
+
+.nonogram-new-game {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: #fff;
+  background: var(--teal);
+  border: 1px solid var(--teal);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nonogram-new-game:hover { filter: brightness(.92); }
+.nonogram-new-game span { padding-left: 5px; font-size: 15px; }
+.nonogram-guarantee { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .nonogram-layout { grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; }
+  .nonogram-panel { padding: 12px; }
+  .nonogram-help-card { padding: 12px; }
+}
+
+@media (max-width: 620px) {
+  .nonogram-section { padding-top: 29px; }
+  .nonogram-layout { width: min(100%, 520px); grid-template-columns: 1fr; gap: 10px; }
+  .nonogram-intro { margin-bottom: 20px; }
+  .nonogram-panel { padding: 10px; }
+  .nonogram-board { margin-left: 0; }
+  .nonogram-tabs { gap: 4px; }
+  .nonogram-tab { padding-inline: 8px; }
+}
