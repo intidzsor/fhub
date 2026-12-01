@@ -1,9 +1,11 @@
 export type Difficulty = 'easy' | 'medium' | 'hard'
+export type FlagType = 'full' | 'half'
 
 export type Cell = {
   mine: boolean
+  mineWeight: number
   revealed: boolean
-  flagged: boolean
+  flagType: FlagType | null
   adjacent: number
   exploded?: boolean
 }
@@ -13,6 +15,7 @@ export type GameConfig = {
   rows: number
   columns: number
   mines: number
+  halfBombs?: boolean
 }
 
 type Constraint = { cells: number[]; mines: number }
@@ -20,14 +23,15 @@ type Constraint = { cells: number[]; mines: number }
 export const levels: Record<Difficulty, GameConfig> = {
   easy: { label: 'Kezdő', rows: 9, columns: 9, mines: 10 },
   medium: { label: 'Haladó', rows: 16, columns: 16, mines: 40 },
-  hard: { label: 'Szakértő', rows: 16, columns: 30, mines: 99 },
+  hard: { label: 'Szakértő', rows: 22, columns: 22, mines: 99 },
 }
 
 export function emptyBoard(rows: number, columns: number): Cell[] {
   return Array.from({ length: rows * columns }, () => ({
     mine: false,
+    mineWeight: 0,
     revealed: false,
-    flagged: false,
+    flagType: null,
     adjacent: 0,
   }))
 }
@@ -49,6 +53,10 @@ export function neighbors(index: number, rows: number, columns: number): number[
 
 function createCandidate(config: GameConfig, safeIndex: number): Cell[] {
   const safeStart = new Set([safeIndex, ...neighbors(safeIndex, config.rows, config.columns)])
+  for (const index of [...safeStart]) {
+    for (const neighbor of neighbors(index, config.rows, config.columns)) safeStart.add(neighbor)
+  }
+
   const available = Array.from({ length: config.rows * config.columns }, (_, index) => index)
     .filter((index) => !safeStart.has(index))
 
@@ -57,12 +65,17 @@ function createCandidate(config: GameConfig, safeIndex: number): Cell[] {
     ;[available[index], available[swapIndex]] = [available[swapIndex], available[index]]
   }
 
-  const mines = new Set(available.slice(0, config.mines))
+  const mines = available.slice(0, config.mines)
+  const weights = new Map<number, number>()
+  const halfMineCount = config.halfBombs ? Math.floor(config.mines / 2) : 0
+  mines.forEach((index, mineIndex) => weights.set(index, mineIndex < halfMineCount ? 0.5 : 1))
+
   const board = emptyBoard(config.rows, config.columns)
   board.forEach((cell, index) => {
-    cell.mine = mines.has(index)
+    cell.mine = weights.has(index)
+    cell.mineWeight = weights.get(index) ?? 0
     cell.adjacent = neighbors(index, config.rows, config.columns)
-      .filter((neighbor) => mines.has(neighbor)).length
+      .reduce((sum, neighbor) => sum + (weights.get(neighbor) ?? 0), 0)
   })
   return board
 }
@@ -73,13 +86,13 @@ function revealSafeArea(board: Cell[], startIndex: number, config: GameConfig): 
   while (pending.length > 0) {
     const index = pending.pop()!
     const cell = board[index]
-    if (cell.revealed || cell.flagged) continue
+    if (cell.revealed || cell.flagType !== null) continue
     if (cell.mine) return false
 
     cell.revealed = true
     if (cell.adjacent === 0) {
       for (const neighbor of neighbors(index, config.rows, config.columns)) {
-        if (!board[neighbor].revealed && !board[neighbor].flagged) pending.push(neighbor)
+        if (!board[neighbor].revealed && board[neighbor].flagType === null) pending.push(neighbor)
       }
     }
   }
@@ -89,9 +102,9 @@ function revealSafeArea(board: Cell[], startIndex: number, config: GameConfig): 
 
 function inferMoves(board: Cell[], config: GameConfig): Map<number, boolean> | null {
   const unknown = board.flatMap((cell, index) => (
-    !cell.revealed && !cell.flagged ? [index] : []
+    !cell.revealed && cell.flagType === null ? [index] : []
   ))
-  const flags = board.filter((cell) => cell.flagged).length
+  const flags = board.filter((cell) => cell.flagType !== null).length
   const constraints: Constraint[] = []
   const knownSets = new Map<string, number>()
 
@@ -111,8 +124,8 @@ function inferMoves(board: Cell[], config: GameConfig): Map<number, boolean> | n
     const cell = board[index]
     if (!cell.revealed || cell.adjacent === 0) continue
     const nearby = neighbors(index, config.rows, config.columns)
-    const adjacentFlags = nearby.filter((neighbor) => board[neighbor].flagged).length
-    const hidden = nearby.filter((neighbor) => !board[neighbor].revealed && !board[neighbor].flagged)
+    const adjacentFlags = nearby.filter((neighbor) => board[neighbor].flagType !== null).length
+    const hidden = nearby.filter((neighbor) => !board[neighbor].revealed && board[neighbor].flagType === null)
     if (addConstraint(hidden, cell.adjacent - adjacentFlags) === null) return null
   }
 
@@ -154,7 +167,7 @@ function isGuessFree(board: Cell[], safeIndex: number, config: GameConfig): bool
   if (board[safeIndex].adjacent !== 0 || !revealSafeArea(board, safeIndex, config)) return false
 
   for (let step = 0; step < board.length; step += 1) {
-    if (board.every((cell) => cell.revealed || cell.flagged)) return true
+    if (board.every((cell) => cell.revealed || cell.flagType !== null)) return true
 
     const moves = inferMoves(board, config)
     if (!moves || moves.size === 0) return false
@@ -162,7 +175,7 @@ function isGuessFree(board: Cell[], safeIndex: number, config: GameConfig): bool
     for (const [index, isMine] of moves) {
       if (isMine) {
         if (!board[index].mine) return false
-        board[index].flagged = true
+        board[index].flagType = 'full'
       }
     }
 
@@ -177,17 +190,19 @@ function isGuessFree(board: Cell[], safeIndex: number, config: GameConfig): bool
       }
     }
 
-    if (!revealedSafe && board.every((cell) => cell.revealed || cell.flagged)) return true
+    if (!revealedSafe && board.every((cell) => cell.revealed || cell.flagType !== null)) return true
   }
 
-  return board.every((cell) => cell.revealed || cell.flagged)
+  return board.every((cell) => cell.revealed || cell.flagType !== null)
 }
 
-export function createGuessFreeBoard(config: GameConfig, safeIndex: number): Cell[] | null {
+export function createBoard(config: GameConfig, safeIndex: number): Cell[] | null {
+  if (config.halfBombs) return createCandidate(config, safeIndex)
+
   for (let attempt = 0; attempt < 2500; attempt += 1) {
     const candidate = createCandidate(config, safeIndex)
-    const verificationBoard = candidate.map((cell) => ({ ...cell }))
-    if (isGuessFree(verificationBoard, safeIndex, config)) return candidate
+    if (isGuessFree(candidate.map((cell) => ({ ...cell })), safeIndex, config)) return candidate
   }
+
   return null
 }

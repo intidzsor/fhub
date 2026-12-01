@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import './Nonogram.css'
 
 type Difficulty = 'easy' | 'medium' | 'hard'
 type CellState = 0 | 1 | 2
+type PaintAction = { pointerId: number; nextState: CellState }
 type Puzzle = {
   solution: boolean[][]
   rowClues: number[][]
@@ -86,6 +87,7 @@ function Nonogram() {
   const [seconds, setSeconds] = useState(0)
   const [started, setStarted] = useState(false)
   const [completed, setCompleted] = useState(false)
+  const paintAction = useRef<PaintAction | null>(null)
   const markedCount = cells.reduce((sum, row) => sum + row.filter((cell) => cell === 1).length, 0)
   const cellSize = size >= 25 ? 21 : size >= 20 ? 24 : size >= 15 ? 28 : 33
   const rowClueWidth = Math.max(48, Math.max(...puzzle.rowClues.map((clue) => clue.length)) * 14 + 12)
@@ -97,7 +99,20 @@ function Nonogram() {
     return () => window.clearInterval(timer)
   }, [started, completed])
 
+  useEffect(() => {
+    const stopPainting = () => {
+      paintAction.current = null
+    }
+    window.addEventListener('pointerup', stopPainting)
+    window.addEventListener('pointercancel', stopPainting)
+    return () => {
+      window.removeEventListener('pointerup', stopPainting)
+      window.removeEventListener('pointercancel', stopPainting)
+    }
+  }, [])
+
   function startNewPuzzle(nextDifficulty = difficulty, nextSize = size) {
+    paintAction.current = null
     setDifficulty(nextDifficulty)
     setSize(nextSize)
     setPuzzle(createPuzzle(nextSize, nextDifficulty))
@@ -108,19 +123,34 @@ function Nonogram() {
   }
 
   function setCell(rowIndex: number, columnIndex: number, nextState: CellState) {
+    if (cells[rowIndex][columnIndex] === nextState) return
     const next = cells.map((row) => [...row])
     next[rowIndex][columnIndex] = nextState
     setCells(next)
     setStarted(true)
-    setCompleted(isSolved(next, puzzle))
+    const solved = isSolved(next, puzzle)
+    setCompleted(solved)
+    if (solved) paintAction.current = null
   }
 
   function toggleFilled(rowIndex: number, columnIndex: number) {
     setCell(rowIndex, columnIndex, cells[rowIndex][columnIndex] === 1 ? 0 : 1)
   }
 
-  function toggleEmpty(rowIndex: number, columnIndex: number) {
-    setCell(rowIndex, columnIndex, cells[rowIndex][columnIndex] === 2 ? 0 : 2)
+  function startPainting(rowIndex: number, columnIndex: number, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 && event.button !== 2) return
+    event.preventDefault()
+    const current = cells[rowIndex][columnIndex]
+    const nextState = event.button === 0
+      ? current === 1 ? 0 : 1
+      : current === 2 ? 0 : 2
+    paintAction.current = { pointerId: event.pointerId, nextState }
+    setCell(rowIndex, columnIndex, nextState)
+  }
+
+  function continuePainting(rowIndex: number, columnIndex: number, pointerId: number) {
+    const action = paintAction.current
+    if (action?.pointerId === pointerId) setCell(rowIndex, columnIndex, action.nextState)
   }
 
   const statusText = completed
@@ -219,10 +249,14 @@ function Nonogram() {
                     role="gridcell"
                     aria-label={`${rowIndex + 1}. sor, ${columnIndex + 1}. oszlop${cell === 1 ? ', kitöltve' : cell === 2 ? ', üresnek jelölve' : ', jelöletlen'}`}
                     aria-pressed={cell === 1}
-                    onClick={() => toggleFilled(rowIndex, columnIndex)}
+                    onPointerDown={(event) => startPainting(rowIndex, columnIndex, event)}
+                    onPointerEnter={(event) => continuePainting(rowIndex, columnIndex, event.pointerId)}
+                    onPointerCancel={() => { paintAction.current = null }}
+                    onClick={(event) => {
+                      if (event.detail === 0) toggleFilled(rowIndex, columnIndex)
+                    }}
                     onContextMenu={(event) => {
                       event.preventDefault()
-                      toggleEmpty(rowIndex, columnIndex)
                     }}
                   >
                     {cell === 2 ? <span aria-hidden="true">×</span> : null}
@@ -244,6 +278,7 @@ function Nonogram() {
             <p>A számok megmutatják, hány kitöltött mező következik egymás után az adott sorban vagy oszlopban.</p>
             <p><strong>Kattintás:</strong> mező kitöltése</p>
             <p><strong>Jobb kattintás:</strong> üres mező megjelölése</p>
+            <p><strong>Húzás:</strong> tartsd lenyomva a bal vagy jobb gombot, és húzd végig a mezőkön.</p>
           </div>
           <button className="nonogram-new-game" type="button" onClick={() => startNewPuzzle()}>
             Új véletlen pálya <span aria-hidden="true">↻</span>

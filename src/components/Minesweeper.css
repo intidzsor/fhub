@@ -36,8 +36,18 @@
 }
 
 .minesweeper-level.active { color: #fff; background: var(--teal); border-color: var(--teal); }
+.minesweeper-modifiers { margin: 0 0 12px; padding: 8px 10px; background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 6px; }
+.minesweeper-modifiers summary { color: var(--ink); font-size: 11px; font-weight: 700; cursor: pointer; }
+.modifier-option { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; color: var(--ink); cursor: pointer; }
+.modifier-option input { margin: 2px 0 0; accent-color: var(--teal); }
+.modifier-option span { display: grid; gap: 4px; }
+.modifier-option strong { font-size: 11px; }
+.modifier-option small { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .minesweeper-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 58px; padding: 8px 10px; background: #dce5e9; border: 1px solid #b5c3c9; border-bottom: 0; }
-.mine-counter { min-width: 57px; padding: 4px 5px; color: #ed444b; background: #202a30; border: 1px solid #61717a; border-radius: 3px; font-family: Consolas, monospace; font-size: 22px; font-weight: 700; line-height: 1.15; text-align: center; font-variant-numeric: tabular-nums; }
+.mine-counters { display: flex; gap: 5px; }
+.mine-counter { display: flex; min-width: 57px; flex-direction: column; align-items: center; padding: 4px 5px; color: #ed444b; background: #202a30; border: 1px solid #61717a; border-radius: 3px; font-family: Consolas, monospace; font-size: 22px; font-weight: 700; line-height: 1.15; text-align: center; font-variant-numeric: tabular-nums; }
+.mine-counter small { display: block; margin-bottom: 2px; color: #d4e0e5; font-family: Arial, sans-serif; font-size: 8px; line-height: 1; text-transform: uppercase; }
+.half-mine-counter { color: #f0ad4e; }
 .minesweeper-face { display: grid; place-items: center; width: 39px; height: 39px; padding: 0; background: #e7eef1; border: 2px outset #f7fafb; border-radius: 5px; font-size: 22px; cursor: pointer; }
 .minesweeper-face:active { border-style: inset; }
 
@@ -53,6 +63,9 @@
   user-select: none;
   touch-action: manipulation;
 }
+
+.mine-cell-wrapper { position: relative; z-index: 0; width: var(--mine-cell-size); height: var(--mine-cell-size); }
+.mine-cell-wrapper.has-flag-menu { z-index: 5; }
 
 .mine-cell {
   display: grid;
@@ -78,6 +91,7 @@
 .mine-cell:disabled { cursor: default; }
 .mine-cell.revealed { background: #e8eef0; border: 1px solid #becbd0; }
 .mine-cell.flagged { color: #d64d42; }
+.mine-cell.flagged-half { font-size: 11px; }
 .mine-cell.mine-shown { color: #24333a; background: #d9e2e5; }
 .mine-cell.exploded { background: #f06b60; }
 .mine-cell.wrong-flag { color: #d74848; background: #f3d9d6; }
@@ -90,12 +104,31 @@
 .mine-cell.number-6 { color: #168d91; }
 .mine-cell.number-7 { color: #293238; }
 .mine-cell.number-8 { color: #718087; }
+.mine-cell[class*="-half"] { color: #a96215; font-size: 13px; }
+
+.mine-flag-menu { position: absolute; z-index: 10; bottom: calc(100% - 1px); left: 50%; display: grid; gap: 3px; width: max-content; padding: 4px; background: #fff; border: 1px solid #9aabb3; border-radius: 5px; box-shadow: 0 3px 12px #20343c55; transform: translateX(-50%); }
+.mine-flag-menu button { min-height: 28px; padding: 4px 8px; color: var(--ink); background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 3px; font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.mine-flag-menu button:hover:not(:disabled) { color: #fff; background: var(--teal); }
+.mine-flag-menu button:disabled { opacity: .45; cursor: default; }
+.mine-flag-menu.flag-menu-below { top: calc(100% - 1px); bottom: auto; }
+.mine-flag-menu.flag-menu-align-left { right: auto; left: 0; transform: none; }
+.mine-flag-menu.flag-menu-align-right { right: 0; left: auto; transform: none; }
+
+.mine-flag-menu { position: absolute; z-index: 10; bottom: calc(100% - 1px); left: 50%; display: grid; gap: 3px; width: max-content; padding: 4px; background: #fff; border: 1px solid #9aabb3; border-radius: 5px; box-shadow: 0 3px 12px #20343c55; transform: translateX(-50%); }
+.mine-flag-menu button { min-height: 28px; padding: 4px 8px; color: var(--ink); background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 3px; font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.mine-flag-menu button:hover:not(:disabled) { color: #fff; background: var(--teal); }
+.mine-flag-menu button:disabled { opacity: .45; cursor: default; }
+.mine-flag-menu.flag-menu-below { top: calc(100% - 1px); bottom: auto; }
+.mine-flag-menu.flag-menu-align-left { right: auto; left: 0; transform: none; }
+.mine-flag-menu.flag-menu-align-right { right: 0; left: auto; transform: none; }
 
 .minesweeper-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 49px; color: var(--muted); font-size: 11px; }
 .minesweeper-status.error { color: var(--error-text); }
 .flag-mode-button { flex: 0 0 auto; min-height: 32px; padding: 5px 9px; color: var(--muted); background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 5px; font-size: 10px; font-weight: 700; cursor: pointer; }
 .flag-mode-button.active { color: #fff; background: var(--teal); border-color: var(--teal); }
 .flag-mode-button:disabled { opacity: .6; cursor: default; }
+.safe-hint-button { flex: 0 0 auto; min-height: 32px; padding: 5px 9px; color: var(--teal); background: var(--tab-bg); border: 1px solid var(--tab-border); border-radius: 5px; font-size: 10px; font-weight: 700; cursor: pointer; }
+.safe-hint-button:disabled { opacity: .5; cursor: default; }
 
 .minesweeper-help { padding: 15px; }
 .minesweeper-help h2 { margin: 0 0 10px; color: var(--ink); font-size: 13px; }
