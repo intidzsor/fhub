@@ -1,103 +1,45 @@
 import { useEffect, useState } from 'react'
 import MinesweeperBoard from './MinesweeperBoard'
+import {
+  createGuessFreeBoard,
+  emptyBoard,
+  levels,
+  neighbors,
+  type Cell,
+  type Difficulty,
+} from './minesweeperLogic'
+import './Minesweeper.css'
 
-type Difficulty = 'easy' | 'medium' | 'hard'
 type GameStatus = 'ready' | 'playing' | 'won' | 'lost'
-type Cell = {
-  mine: boolean
-  revealed: boolean
-  flagged: boolean
-  adjacent: number
-  exploded?: boolean
-}
+const difficultyOrder: Difficulty[] = ['easy', 'medium', 'hard']
 
-const levels: Record<Difficulty, { label: string; size: number; mines: number }> = {
-  easy: { label: 'Kezdő', size: 9, mines: 10 },
-  medium: { label: 'Haladó', size: 12, mines: 22 },
-  hard: { label: 'Szakértő', size: 16, mines: 40 },
-}
-
-function emptyBoard(size: number): Cell[] {
-  return Array.from({ length: size * size }, () => ({
-    mine: false,
-    revealed: false,
-    flagged: false,
-    adjacent: 0,
-  }))
-}
-
-function neighbors(index: number, size: number): number[] {
-  const row = Math.floor(index / size)
-  const column = index % size
-  const nearby: number[] = []
-
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
-      const nextRow = row + rowOffset
-      const nextColumn = column + columnOffset
-      if (
-        (rowOffset !== 0 || columnOffset !== 0) &&
-        nextRow >= 0 && nextRow < size &&
-        nextColumn >= 0 && nextColumn < size
-      ) {
-        nearby.push(nextRow * size + nextColumn)
-      }
-    }
-  }
-
-  return nearby
-}
-
-function createBoard(size: number, mineCount: number, safeIndex: number, flags: Cell[]): Cell[] {
-  const board = emptyBoard(size)
-  let placed = 0
-
-  while (placed < mineCount) {
-    const index = Math.floor(Math.random() * board.length)
-    if (index !== safeIndex && !board[index].mine) {
-      board[index].mine = true
-      placed += 1
-    }
-  }
-
-  board.forEach((cell, index) => {
-    cell.flagged = flags[index].flagged
-    if (!cell.mine) {
-      cell.adjacent = neighbors(index, size).filter((neighbor) => board[neighbor].mine).length
-    }
-  })
-
-  return board
-}
-
-function reveal(board: Cell[], start: number, size: number): Cell[] {
-  const next = board.map((cell) => ({ ...cell }))
-  const pending = [start]
+function revealCells(board: Cell[], startIndices: number[], rows: number, columns: number): number | null {
+  const pending = [...startIndices]
 
   while (pending.length > 0) {
     const index = pending.pop()!
-    const cell = next[index]
+    const cell = board[index]
     if (cell.revealed || cell.flagged) continue
-    cell.revealed = true
+    if (cell.mine) return index
 
-    if (cell.adjacent === 0 && !cell.mine) {
-      neighbors(index, size).forEach((neighbor) => {
-        if (!next[neighbor].revealed && !next[neighbor].flagged) pending.push(neighbor)
-      })
+    cell.revealed = true
+    if (cell.adjacent === 0) {
+      pending.push(...neighbors(index, rows, columns))
     }
   }
 
-  return next
+  return null
 }
 
 function Minesweeper() {
   const [difficulty, setDifficulty] = useState<Difficulty>('easy')
-  const [mineCount, setMineCount] = useState(levels.easy.mines)
-  const [board, setBoard] = useState(() => emptyBoard(levels.easy.size))
+  const [board, setBoard] = useState(() => emptyBoard(levels.easy.rows, levels.easy.columns))
   const [status, setStatus] = useState<GameStatus>('ready')
   const [seconds, setSeconds] = useState(0)
-  const { size } = levels[difficulty]
-  const flagsLeft = mineCount - board.filter((cell) => cell.flagged).length
+  const [flagMode, setFlagMode] = useState(false)
+  const [generationError, setGenerationError] = useState(false)
+  const config = levels[difficulty]
+  const flagsLeft = config.mines - board.filter((cell) => cell.flagged).length
 
   useEffect(() => {
     if (status !== 'playing') return
@@ -105,29 +47,44 @@ function Minesweeper() {
     return () => window.clearInterval(timer)
   }, [status])
 
-  function reset(nextDifficulty = difficulty, nextMineCount = mineCount) {
+  function reset(nextDifficulty = difficulty) {
     setDifficulty(nextDifficulty)
-    setMineCount(nextMineCount)
-    setBoard(emptyBoard(levels[nextDifficulty].size))
+    setBoard(emptyBoard(levels[nextDifficulty].rows, levels[nextDifficulty].columns))
     setStatus('ready')
     setSeconds(0)
-  }
-
-  function changeMineCount(value: number) {
-    if (!Number.isInteger(value) || value < 1 || value >= size * size) return
-    reset(difficulty, value)
+    setFlagMode(false)
+    setGenerationError(false)
   }
 
   function openCell(index: number) {
-    if (status === 'won' || status === 'lost' || board[index].flagged || board[index].revealed) return
+    if (status === 'won' || status === 'lost') return
 
-    const workingBoard = status === 'ready'
-      ? createBoard(size, mineCount, index, board)
+    const currentBoard = status === 'ready'
+      ? createGuessFreeBoard(config, index)
       : board
-    const next = reveal(workingBoard, index, size)
+    if (!currentBoard) {
+      setGenerationError(true)
+      return
+    }
+    setGenerationError(false)
+    if (currentBoard[index].flagged) return
 
-    if (next[index].mine) {
-      next[index].exploded = true
+    const next = currentBoard.map((cell) => ({ ...cell }))
+    let hitMine: number | null = null
+
+    if (next[index].revealed) {
+      const number = next[index].adjacent
+      if (number === 0) return
+      const nearby = neighbors(index, config.rows, config.columns)
+      const nearbyFlags = nearby.filter((neighbor) => next[neighbor].flagged).length
+      if (nearbyFlags !== number) return
+      hitMine = revealCells(next, nearby, config.rows, config.columns)
+    } else {
+      hitMine = revealCells(next, [index], config.rows, config.columns)
+    }
+
+    if (hitMine !== null) {
+      next[hitMine].exploded = true
       next.forEach((cell) => {
         if (cell.mine) cell.revealed = true
       })
@@ -137,94 +94,111 @@ function Minesweeper() {
     }
 
     const revealedSafeCells = next.filter((cell) => cell.revealed && !cell.mine).length
+    if (revealedSafeCells === config.rows * config.columns - config.mines) {
+      next.forEach((cell) => {
+        if (cell.mine) cell.flagged = true
+      })
+      setStatus('won')
+    } else {
+      setStatus('playing')
+    }
     setBoard(next)
-    setStatus(revealedSafeCells === size * size - mineCount ? 'won' : 'playing')
   }
 
   function toggleFlag(index: number) {
-    if (status === 'won' || status === 'lost' || board[index].revealed) return
+    if (status !== 'playing' || board[index].revealed) return
     const next = board.map((cell) => ({ ...cell }))
     if (!next[index].flagged && flagsLeft <= 0) return
     next[index].flagged = !next[index].flagged
     setBoard(next)
   }
 
-  const statusText = status === 'won'
-    ? 'Szép munka, megtisztítottad a pályát!'
-    : status === 'lost'
-      ? 'Bumm! Próbáld meg még egyszer.'
-      : status === 'playing'
-        ? 'Jól haladsz. Figyeld a számokat!'
-        : 'Kattints egy mezőre a kezdéshez.'
+  function handleCellClick(index: number) {
+    if (flagMode && status === 'playing' && !board[index].revealed) {
+      toggleFlag(index)
+    } else {
+      openCell(index)
+    }
+  }
+
+  const statusText = generationError
+    ? 'Nem sikerült találgatásmentes pályát készíteni. Indíts új játékot!'
+    : status === 'won'
+      ? 'Szép munka, megtisztítottad a pályát!'
+      : status === 'lost'
+        ? 'Aknára léptél. Próbáld meg újra!'
+        : status === 'playing'
+          ? 'Figyeld a számokat, és jelöld meg az aknákat!'
+          : 'Kattints egy mezőre a kezdéshez — az első lépés biztonságos.'
 
   return (
-    <section className="game-section" aria-labelledby="game-title">
-      <div className="game-intro">
-        <p className="eyebrow">A napi fejtörő</p>
-        <h1 id="game-title">Minesweeper<span>.</span></h1>
-        <p className="intro-copy">Találd meg az üres mezőket, és kerüld el az aknákat.</p>
+    <section className="minesweeper-section" aria-labelledby="minesweeper-title">
+      <div className="minesweeper-intro">
+        <p className="eyebrow"><span aria-hidden="true">⚑</span> Klasszikus logikai játék</p>
+        <h1 id="minesweeper-title">Minesweeper<span className="title-dot">.</span></h1>
+        <p className="intro-copy">Aknák, számok és egy kis logika — találgatás nélkül.</p>
       </div>
 
-      <div className="game-panel">
-        <div className="game-controls">
-          <label className="difficulty-control">
-            <span>Nehézség</span>
-            <select
-              value={difficulty}
-              onChange={(event) => {
-                const nextDifficulty = event.target.value as Difficulty
-                reset(nextDifficulty, levels[nextDifficulty].mines)
-              }}
-              aria-label="Nehézségi fokozat"
+      <div className="minesweeper-layout">
+        <section className="minesweeper-panel" aria-label="Minesweeper játék">
+          <div className="minesweeper-levels" aria-label="Nehézségi fokozat">
+            {difficultyOrder.map((level) => (
+              <button
+                className={`minesweeper-level${difficulty === level ? ' active' : ''}`}
+                key={level}
+                type="button"
+                aria-pressed={difficulty === level}
+                onClick={() => reset(level)}
+              >
+                {levels[level].label}
+              </button>
+            ))}
+          </div>
+
+          <div className="minesweeper-toolbar">
+            <div className="mine-counter" aria-label={`${flagsLeft} akna maradt`}>
+              {String(flagsLeft).padStart(3, '0')}
+            </div>
+            <button className="minesweeper-face" type="button" onClick={() => reset()} aria-label="Új játék">
+              {status === 'won' ? '😎' : status === 'lost' ? '😵' : '🙂'}
+            </button>
+            <div className="mine-counter timer-counter" aria-label={`Eltelt idő: ${seconds} másodperc`}>
+              {String(Math.min(seconds, 999)).padStart(3, '0')}
+            </div>
+          </div>
+
+          <MinesweeperBoard
+            board={board}
+            rows={config.rows}
+            columns={config.columns}
+            status={status}
+            onOpen={handleCellClick}
+            onToggleFlag={toggleFlag}
+          />
+
+          <div className={`minesweeper-status${generationError ? ' error' : ''}`} aria-live="polite">
+            <span>{statusText}</span>
+            <button
+              className={`flag-mode-button${flagMode ? ' active' : ''}`}
+              type="button"
+              aria-pressed={flagMode}
+              onClick={() => setFlagMode((enabled) => !enabled)}
+              disabled={status === 'won' || status === 'lost'}
             >
-              {Object.entries(levels).map(([key, level]) => (
-                <option key={key} value={key}>{level.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="difficulty-control mine-count-control">
-            <span>Bombák száma</span>
-            <input
-              type="number"
-              min={1}
-              max={size * size - 1}
-              value={mineCount}
-              onChange={(event) => changeMineCount(event.currentTarget.valueAsNumber)}
-              aria-label="Bombák száma"
-            />
-          </label>
-          <button className="restart-button" type="button" onClick={() => reset()}>
-            Új játék
-          </button>
-        </div>
-
-        <div className="game-statusbar" aria-live="polite">
-          <div className="stat-item">
-            <span className="stat-icon mine-icon" aria-hidden="true">✹</span>
-            <span className="stat-label">Aknák</span>
-            <strong>{String(Math.max(0, flagsLeft)).padStart(2, '0')}</strong>
+              ⚑ Zászló mód
+            </button>
           </div>
-          <div className="mood-indicator" aria-label={statusText}>
-            <span aria-hidden="true">{status === 'won' ? '😎' : status === 'lost' ? '😵' : '🙂'}</span>
-          </div>
-          <div className="stat-item timer-stat">
-            <span className="stat-icon timer-icon" aria-hidden="true">◷</span>
-            <span className="stat-label">Idő</span>
-            <strong>{String(Math.min(seconds, 999)).padStart(3, '0')}</strong>
-          </div>
-        </div>
+        </section>
 
-        <MinesweeperBoard
-          board={board}
-          size={size}
-          status={status}
-          onOpen={openCell}
-          onToggleFlag={toggleFlag}
-        />
-
-        <p className={`game-message ${status}`} aria-live="polite">{statusText}</p>
+        <aside className="minesweeper-help">
+          <h2>Játékszabályok</h2>
+          <p>A mezőn látható szám az érintkező aknák száma. Az átlós mezők is számítanak.</p>
+          <p><strong>Kattintás:</strong> mező felfedése</p>
+          <p><strong>Jobb kattintás:</strong> akna megjelölése</p>
+          <p><strong>Számra kattintás:</strong> a környező mezők megnyitása, ha a zászlók száma egyezik.</p>
+          <div className="no-guess-note"><span aria-hidden="true">✓</span> Biztonságos nyitólépés, logikailag ellenőrzött pálya.</div>
+        </aside>
       </div>
-      <p className="keyboard-hint">Bal klikk: mező felfedése <span>·</span> Jobb klikk: zászló</p>
     </section>
   )
 }

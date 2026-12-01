@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { sudokuPresets, type Difficulty, type SudokuPreset } from './data/sudokuPresets'
 import Nonogram from './components/Nonogram'
+import Minesweeper from './components/Minesweeper'
 import './App.css'
 
-type AppRoute = '/home' | '/sudoku' | '/nonogram'
+type AppRoute = '/home' | '/sudoku' | '/nonogram' | '/minesweeper'
 
 const difficultyLabels: Record<Difficulty, string> = {
   easy: 'Könnyű',
@@ -40,7 +41,7 @@ function getRouteFromPath(): AppRoute {
     window.history.replaceState(null, '', '/home')
     return '/home'
   }
-  if (path === '/home' || path === '/sudoku' || path === '/nonogram') return path
+  if (path === '/home' || path === '/sudoku' || path === '/nonogram' || path === '/minesweeper') return path
 
   window.history.replaceState(null, '', '/home')
   return '/home'
@@ -69,13 +70,14 @@ function HomePage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
           </span>
           <span className="home-game-arrow" aria-hidden="true">→</span>
         </a>
-        <div className="home-game-card unavailable" aria-disabled="true">
+        <a className="home-game-card" href="/minesweeper" onClick={(event) => { event.preventDefault(); onNavigate('/minesweeper') }}>
           <span className="home-game-icon">✳</span>
           <span className="home-game-copy">
             <strong>Minesweeper</strong>
-            <small>Hamarosan</small>
+            <small>Három nehézség, találgatás nélkül</small>
           </span>
-        </div>
+          <span className="home-game-arrow" aria-hidden="true">→</span>
+        </a>
       </div>
     </section>
   )
@@ -249,10 +251,20 @@ function App() {
           >
             Nonogram
           </a>
-          <span className="nav-tab upcoming" aria-disabled="true" title="Hamarosan">Minesweeper</span>
+          <a
+            className={`nav-tab${route === '/minesweeper' ? ' active' : ''}`}
+            href="/minesweeper"
+            aria-current={route === '/minesweeper' ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault()
+              navigateTo('/minesweeper')
+            }}
+          >
+            Minesweeper
+          </a>
         </nav>
         <span className="header-note">
-          {route === '/home' ? 'Válassz egy játékot' : route === '/sudoku' ? moodText : 'Fejtsd meg a képet'}
+          {route === '/home' ? 'Válassz egy játékot' : route === '/sudoku' ? moodText : route === '/nonogram' ? 'Fejtsd meg a képet' : 'Kerüld el az aknákat'}
         </span>
       </header>
 
@@ -260,6 +272,8 @@ function App() {
         <HomePage onNavigate={navigateTo} />
       ) : route === '/nonogram' ? (
         <Nonogram />
+      ) : route === '/minesweeper' ? (
+        <Minesweeper />
       ) : (
       <section className="game-section" aria-labelledby="game-title">
         <div className="game-intro">
