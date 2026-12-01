@@ -150,6 +150,11 @@ function App() {
   }, [enterDigit, selected])
 
   const selectedValue = selected === null ? null : values[selected]
+  const moodText = difficulty === 'easy'
+    ? 'Egy kis nyugalom a napodba'
+    : difficulty === 'medium'
+      ? 'Melegítsd be az agytekervényeid'
+      : 'Lépj be az árnyékok közé'
   const statusText = completed
     ? 'Remek munka, sikerült megoldanod!'
     : checked
@@ -159,13 +164,18 @@ function App() {
         : 'Válassz egy üres mezőt, és kezdődhet a játék!'
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell theme-${difficulty}`}>
       <header className="site-header">
-        <a className="brand" href="#" aria-label="Sudoku főoldal">
-          <span className="brand-mark" aria-hidden="true">9</span>
-          <span>csendes<span className="brand-accent">játék</span></span>
+        <a className="brand" href="/" aria-label="therianfeetlover's website">
+          <span className="brand-mark" aria-hidden="true">S</span>
+          <span>therianfeetlover's website</span>
         </a>
-        <span className="header-note">Egy kis nyugalom a napodba</span>
+        <nav className="site-nav" aria-label="Fő navigáció">
+          <a className="nav-tab active" href="/" aria-current="page">Sudoku</a>
+          <span className="nav-tab upcoming" aria-disabled="true" title="Hamarosan">Nonogram</span>
+          <span className="nav-tab upcoming" aria-disabled="true" title="Hamarosan">Minesweeper</span>
+        </nav>
+        <span className="header-note">{moodText}</span>
       </header>
 
       <section className="game-section" aria-labelledby="game-title">
@@ -285,7 +295,10 @@ function App() {
               <button
                 className="check-button"
                 type="button"
-                onClick={() => setChecked(true)}
+                onClick={() => {
+                  setChecked(true)
+                  setSelected(null)
+                }}
                 disabled={completed}
               >
                 <span aria-hidden="true">✓</span> Megoldás ellenőrzése
@@ -302,7 +315,7 @@ function App() {
       </section>
 
       <footer className="site-footer">
-        <span>© CSENDESJÁTÉK</span>
+        <span>© SUDOKU</span>
         <span>Gondolkodj. Lazíts. Játssz.</span>
       </footer>
     </main>
